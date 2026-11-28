@@ -1,6 +1,7 @@
 import { api, el, errorMessage, flash, hasRole, renderNav } from "../common.js";
 
 (async () => {
+  document.body.classList.add("page-auth");
   await renderNav();
   const email = el("input", { type: "email", required: true, autocomplete: "username", maxlength: "254" });
   const password = el("input", { type: "password", required: true, autocomplete: "current-password", maxlength: "128" });

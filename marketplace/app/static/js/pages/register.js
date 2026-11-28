@@ -1,6 +1,7 @@
 import { api, el, errorMessage, flash, renderNav } from "../common.js";
 
 (async () => {
+  document.body.classList.add("page-auth");
   await renderNav();
   const f = {
     full_name: el("input", { required: true, maxlength: "120", autocomplete: "name" }),

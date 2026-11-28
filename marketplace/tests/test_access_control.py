@@ -80,6 +80,15 @@ def test_weak_password_rejected(client):
     assert r.status_code == 400
 
 
+@pytest.mark.parametrize("pw", ["Password1234", "P@ssw0rd2026!", "Welcome2026!", "Qwerty123456", "Letmein#2026"])
+def test_common_password_patterns_rejected(client, pw):
+    # Round 3 pentest: these pass the length and character-class rules but are common guesses.
+    r = client.post("/api/auth/register", json={"full_name": "Eve", "email": "eve3@example.com",
+                                                "phone": "+961 70 123456", "password": pw})
+    assert r.status_code == 400
+    assert "too common" in r.get_json()["message"]
+
+
 # ------------------------------------------------------------------ login ---
 def test_failed_login_generic(client):
     r1 = client.post("/api/auth/login", json={"email": "alice@example.com", "password": "wrong-password"})
@@ -253,6 +262,7 @@ def test_finance_creates_coupon_and_views_payments(client, auth):
 @pytest.mark.parametrize("bad", [
     {"type": "fixed", "amount": "-5"}, {"type": "fixed", "amount": 0}, {"type": "percentage", "percent": "150"},
     {"type": "percentage", "percent": "-10"}, {"type": "fixed", "amount": "5.555"}, {"type": "bogus"},
+    {"type": "percentage", "percent": "1e1"}, {"type": "fixed", "amount": "5e0"}, {"type": "fixed", "amount": "+5"},
 ])
 def test_finance_coupon_validation(client, auth, bad):
     body = {"code": "BADCOUPON", "valid_from": "2026-01-01T00:00:00Z", "valid_until": "2030-01-01T00:00:00Z",
@@ -306,7 +316,9 @@ def test_seller_cannot_spoof_owner(app, client, auth):
     assert r.status_code == 400
 
 
-@pytest.mark.parametrize("price", ["-1.00", "1.001", "NaN", "Infinity", "abc", True, None, [1], "0", "0.00", 0])
+@pytest.mark.parametrize("price", ["-1.00", "1.001", "NaN", "Infinity", "abc", True, None, [1], "0", "0.00", 0,
+                                   # round 3: only plain digits with up to 2 decimals (allow-list)
+                                   "1e2", "1E2", "+5", "5_000", "1,000.00", "$5", " 1 . 5", "0x10"])
 def test_product_price_validation(client, auth, price):
     r = client.post("/api/seller/products", headers=auth("sam@example.com"),
                     json={"name": "Thing", "price": price, "stock": 1})

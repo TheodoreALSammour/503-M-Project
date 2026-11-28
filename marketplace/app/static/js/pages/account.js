@@ -19,7 +19,7 @@ import { api, el, errorMessage, flash, renderNav } from "../common.js";
 
   document.getElementById("app").replaceChildren(
     el("h1", { text: "My account" }),
-    el("div", { class: "card stack form" },
+    el("div", { class: "card stack form details" },
       el("div", {}, el("strong", { text: "Name: " }), user.full_name),
       el("div", {}, el("strong", { text: "Email: " }), user.email),
       el("div", {}, el("strong", { text: "Phone: " }), user.phone),

@@ -105,30 +105,73 @@ function updateCartBadge() {
   if (b) b.textContent = String(cart.get().reduce((s, i) => s + i.quantity, 0));
 }
 
+// ---- theme (light by default; dark is an opt-in remembered per browser) ----
+const THEME_KEY = "mp_theme";
+function storedTheme() {
+  try { return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light"; } catch (_) { return "light"; }
+}
+function applyTheme(theme) {
+  if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  else document.documentElement.removeAttribute("data-theme");
+}
+applyTheme(storedTheme());
+
+function themeToggle() {
+  const label = () => (storedTheme() === "dark" ? "☀" : "☾");
+  const btn = el("button", {
+    class: "theme", type: "button", "aria-label": "Toggle dark mode", title: "Toggle dark mode", text: label(),
+    onclick: () => {
+      const next = storedTheme() === "dark" ? "light" : "dark";
+      try { localStorage.setItem(THEME_KEY, next); } catch (_) { /* ignore */ }
+      applyTheme(next);
+      btn.textContent = label();
+    },
+  });
+  return btn;
+}
+
+function navLink(href, text, extra) {
+  const active = location.pathname === href;
+  return el("a", { href, class: active ? "active" : null, "aria-current": active ? "page" : null }, text, extra || null);
+}
+
+function renderFooter() {
+  if (document.querySelector("footer.site")) return;
+  document.body.append(el("footer", { class: "site" },
+    el("span", { text: "© 2026 Marketplace · EECE 503M project" }),
+    el("span", { text: "Test environment: payments use simulated test cards only." })));
+}
+
 export async function renderNav() {
   const user = await currentUser();
   const nav = document.getElementById("nav");
+  renderFooter();
   if (!nav) return user;
-  const links = [el("a", { href: "/", class: "brand", text: "🛒 Marketplace" }), el("a", { href: "/", text: "Browse" })];
+  const links = [el("a", { href: "/", class: "brand" }, el("span", { class: "logo", text: "M" }), "Marketplace"),
+                 navLink("/", "Shop")];
   if (user) {
     if (hasRole(user, "buyer")) {
-      links.push(el("a", { href: "/cart" }, "Cart (", el("span", { id: "cart-count", text: "0" }), ")"));
-      links.push(el("a", { href: "/orders", text: "My orders" }));
+      links.push(navLink("/cart", "Cart", el("span", { id: "cart-count", class: "pill", text: "0" })));
+      links.push(navLink("/orders", "My orders"));
     }
-    if (hasRole(user, "buyer") || hasRole(user, "seller")) links.push(el("a", { href: "/seller", text: "Seller" }));
+    if (hasRole(user, "buyer") || hasRole(user, "seller")) links.push(navLink("/seller", hasRole(user, "seller") ? "My store" : "Sell"));
     if (hasRole(user, "admin") || hasRole(user, "finance_officer")) {
       links.push(el("a", { href: "/api/docs", text: "API (Swagger)" }));
     }
     links.push(el("span", { class: "spacer" }));
-    links.push(el("a", { href: "/account", text: user.full_name }));
+    links.push(themeToggle());
+    const initial = (user.full_name || "?").trim().charAt(0).toUpperCase();
+    links.push(el("a", { href: "/account", class: location.pathname === "/account" ? "active user" : "user" },
+      el("span", { class: "avatar", text: initial }), user.full_name));
     links.push(el("button", {
       class: "link", text: "Log out",
       onclick: async () => { await api("POST", "/api/auth/logout"); location.href = "/"; },
     }));
   } else {
     links.push(el("span", { class: "spacer" }));
-    links.push(el("a", { href: "/login", text: "Log in" }));
-    links.push(el("a", { href: "/register", class: "btn small", text: "Register" }));
+    links.push(themeToggle());
+    links.push(navLink("/login", "Log in"));
+    links.push(el("a", { href: "/register", class: "btn small", text: "Create account" }));
   }
   nav.replaceChildren(...links);
   updateCartBadge();

@@ -4,9 +4,13 @@ A Flask marketplace where independent sellers list products and buyers pay with 
 test cards and platform coupons. The project focuses on **business-logic and payment integrity**
 and on a **central RBAC + ABAC policy module**.
 
-The security document (threat model + traceability) is in **[docs/SECURITY.md](docs/SECURITY.md)**;
-the full security report (with diagrams) is **[docs/Security_Report.pdf](docs/Security_Report.pdf)**.
-Penetration-testing results are in **[pentest/FINDINGS.md](pentest/FINDINGS.md)**.
+**Security document (threat model with traceability): [docs/Security_Report.pdf](docs/Security_Report.pdf)**
+(editable source: `docs/Security_Report.docx`). It contains the DFDs, STRIDE analysis, the threat catalogue with
+risk ratings, where each mitigation is implemented and which test verifies it, and the testing results.
+
+Supporting material: [docs/SECURITY.md](docs/SECURITY.md) is a condensed, code-oriented copy of the same threat
+table for reviewers working in the repository, and [pentest/FINDINGS.md](pentest/FINDINGS.md) has the detailed
+penetration-testing results.
 
 ---
 
@@ -152,7 +156,7 @@ Run from the project root (Docker is not needed for these):
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r marketplace\requirements.txt -r gateway\requirements.txt pytest
-cd marketplace; ..\.venv\Scripts\python -m pytest -q; cd ..   # 154 tests (~3.5 min)
+cd marketplace; ..\.venv\Scripts\python -m pytest -q; cd ..   # 170 tests (~3.5 min)
 cd gateway; ..\.venv\Scripts\python -m pytest -q; cd ..       # 13 tests
 ```
 
@@ -160,7 +164,7 @@ cd gateway; ..\.venv\Scripts\python -m pytest -q; cd ..       # 13 tests
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r marketplace/requirements.txt -r gateway/requirements.txt pytest
-(cd marketplace && ../.venv/bin/python -m pytest -q)   # 154 tests (~3.5 min)
+(cd marketplace && ../.venv/bin/python -m pytest -q)   # 170 tests (~3.5 min)
 (cd gateway && ../.venv/bin/python -m pytest -q)       # 13 tests
 ```
 
@@ -184,17 +188,19 @@ It runs real concurrent requests (last item race, last coupon use race, parallel
 idempotency keys) plus tampering/IDOR/workflow attacks, and prints `13/13 attacks blocked`.
 Each run adds test products and buyers; reset with `docker compose down -v` before a demo.
 
-### Penetration test suites (two rounds, 173 attacks)
+### Penetration test suites (three rounds)
 
 On a fresh database (`docker compose down -v && docker compose up -d`), from the repository root:
 
 ```bash
 python pentest/attacks.py    # round 1: 96 attacks (tampering, races, idempotency, workflow, IDOR, RBAC, CSRF, injection, rate limits)
 python pentest/round2.py     # round 2: 77 checks (admin/finance input, sessions, HTTP surface, network isolation, secrets in logs)
+python pentest/round3.py     # round 3: one section per course lecture (SQLi, XSS, CSRF, auth, access control, files,
+                             #          SSRF/command injection, crypto, business logic, API Top 10, error handling)
 ```
 Standard library only (Docker is used for the cross-network checks). Each check prints `BLOCKED`,
 `VULNERABLE` or `INFO`; the last run on `main` had 0 vulnerable. A full run takes several minutes
-because of the rate limits. Findings F1–F5 and their fixes are described in `pentest/FINDINGS.md`.
+because of the rate limits. Findings F1–F7 and their fixes are described in `pentest/FINDINGS.md`.
 
 ---
 
@@ -205,7 +211,8 @@ docker-compose.yml
 scripts/gen_secrets.py            # first-start secret generation
 scripts/attack_demo.py            # live attack demo (13 attacks)
 pentest/                          # penetration test suites (round 1 + 2) and FINDINGS.md
-docs/SECURITY.md                  # threat model + traceability
+docs/Security_Report.pdf          # THE security document: threat model + traceability (source: .docx)
+docs/SECURITY.md                  # condensed threat table (companion to the report)
 gateway/                          # Payment Gateway Simulator (separate service + DB)
   gateway_app/__init__.py         #   POST /v1/charges: signature, replay, idempotency
   gateway_app/signing.py          #   HMAC-SHA256 signing helpers
@@ -237,11 +244,14 @@ start-up (fail closed).
 
 ## 7. Team members and contributions
 
-| Member | Contribution |
+All six members contributed equally to the project (one sixth each) and worked together on the design,
+implementation, threat model, testing and documentation. Every member can explain any part of the code.
+
+| Member | Share |
 |---|---|
-| Theodore AL Sammour | _TODO: main areas of work_ |
-| Fadel Saleh | _TODO: main areas of work_ |
-| Jad Eido | _TODO: main areas of work_ |
-| Adam Yahya | Separation-of-duties policy `SOD_NOT_SELF` in the central policy module; fixed the suspended-account login leak (T51); tests for both. _TODO: other areas_ |
-| Haya Karanouh | _TODO: main areas of work_ |
-| Marwa Deeb | Security testing: two rounds of live penetration testing (`pentest/`, 173 attacks) against the running Docker stack; found and fixed buying from suspended sellers, price changes between preview and payment, login lockout DoS, order/product ID enumeration and $0 products (F1–F5) with regression tests and threat-model updates (T04, T25, T26, T30, T50b); bandit, pip-audit and git-history secret scans |
+| Theodore AL Sammour | 1/6 |
+| Fadel Saleh | 1/6 |
+| Jad Eido | 1/6 |
+| Adam Yahya | 1/6 |
+| Haya Karanouh | 1/6 |
+| Marwa Deeb | 1/6 |

@@ -76,6 +76,24 @@ def as_int(value, name, *, min_value=None, max_value=None):
     return value
 
 
+# Common base words: "Password1234" or "Welcome2026!" pass the length and class rules
+# but are among the first guesses in any password list (OWASP: check common passwords).
+_COMMON_PASSWORD_WORDS = {
+    "password", "passwort", "qwerty", "qwertyuiop", "asdfgh", "letmein", "welcome", "iloveyou", "admin",
+    "administrator", "login", "monkey", "dragon", "football", "baseball", "sunshine", "princess", "master",
+    "shadow", "superman", "trustno", "abc", "abcdef", "changeme", "secret", "marketplace",
+}
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
+
+
+def _is_common_password(password):
+    # "P@ssw0rd2026!" -> drop the leading/trailing digits and symbols -> "p@ssw0rd" -> "password"
+    core = re.sub(r"^[\W\d_]+|[\W\d_]+$", "", password.lower())
+    letters = re.sub(r"[^a-z]", "", core.translate(_LEET))
+    plain = re.sub(r"[^a-z]", "", password.lower())
+    return not plain or letters in _COMMON_PASSWORD_WORDS or plain in _COMMON_PASSWORD_WORDS
+
+
 def validate_password(password, email=None):
     if not isinstance(password, str) or len(password) < 12 or len(password) > 128:
         raise ValidationError("Password must be 12-128 characters.", field="password")
@@ -83,6 +101,8 @@ def validate_password(password, email=None):
     if classes < 3:
         raise ValidationError(
             "Password must contain at least 3 of: lowercase, uppercase, digit, symbol.", field="password")
+    if _is_common_password(password):
+        raise ValidationError("This password is too common. Choose something less predictable.", field="password")
     if email and email.split("@")[0].lower() in password.lower():
         raise ValidationError("Password must not contain your email name.", field="password")
     return password
