@@ -123,7 +123,7 @@ def main():
     # 7. IDOR on someone else's order
     my_order = next(iter(order_ids))
     s, _ = call("GET", f"/api/orders/{my_order}", token=b)
-    check("buyer cannot read another buyer's order (P1)", s == 403, f"status={s}")
+    check("buyer cannot read another buyer's order (P1, answers 404 like a missing one)", s == 404, f"status={s}")
 
     # 8. Skip workflow step: confirm delivery of a Paid order
     s, _ = call("POST", f"/api/orders/{my_order}/confirm-delivery", {}, a)

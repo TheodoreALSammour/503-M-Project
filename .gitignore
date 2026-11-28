@@ -8,3 +8,7 @@ logs/
 instance/
 .env
 secrets/
+
+# pentest output (local only)
+pentest/admin_creds.local.json
+pentest/*results.json

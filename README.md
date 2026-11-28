@@ -4,7 +4,9 @@ A Flask marketplace where independent sellers list products and buyers pay with 
 test cards and platform coupons. The project focuses on **business-logic and payment integrity**
 and on a **central RBAC + ABAC policy module**.
 
-The security document (threat model + traceability) is in **[docs/SECURITY.md](docs/SECURITY.md)**.
+The security document (threat model + traceability) is in **[docs/SECURITY.md](docs/SECURITY.md)**;
+the full security report (with diagrams) is **[docs/Security_Report.pdf](docs/Security_Report.pdf)**.
+Penetration-testing results are in **[pentest/FINDINGS.md](pentest/FINDINGS.md)**.
 
 ---
 
@@ -182,6 +184,18 @@ It runs real concurrent requests (last item race, last coupon use race, parallel
 idempotency keys) plus tampering/IDOR/workflow attacks, and prints `13/13 attacks blocked`.
 Each run adds test products and buyers; reset with `docker compose down -v` before a demo.
 
+### Penetration test suites (two rounds, 173 attacks)
+
+On a fresh database (`docker compose down -v && docker compose up -d`), from the repository root:
+
+```bash
+python pentest/attacks.py    # round 1: 96 attacks (tampering, races, idempotency, workflow, IDOR, RBAC, CSRF, injection, rate limits)
+python pentest/round2.py     # round 2: 77 checks (admin/finance input, sessions, HTTP surface, network isolation, secrets in logs)
+```
+Standard library only (Docker is used for the cross-network checks). Each check prints `BLOCKED`,
+`VULNERABLE` or `INFO`; the last run on `main` had 0 vulnerable. A full run takes several minutes
+because of the rate limits. Findings F1–F5 and their fixes are described in `pentest/FINDINGS.md`.
+
 ---
 
 ## 6. Project structure
@@ -189,7 +203,8 @@ Each run adds test products and buyers; reset with `docker compose down -v` befo
 ```
 docker-compose.yml
 scripts/gen_secrets.py            # first-start secret generation
-scripts/attack_demo.py            # live attack demo
+scripts/attack_demo.py            # live attack demo (13 attacks)
+pentest/                          # penetration test suites (round 1 + 2) and FINDINGS.md
 docs/SECURITY.md                  # threat model + traceability
 gateway/                          # Payment Gateway Simulator (separate service + DB)
   gateway_app/__init__.py         #   POST /v1/charges: signature, replay, idempotency
@@ -224,8 +239,9 @@ start-up (fail closed).
 
 | Member | Contribution |
 |---|---|
-| Theodore AL Sammour | _TODO: fill in areas / files owned_ |
-| marwadeeb | Security testing: live black-box attack suite against the running Docker stack (business logic, races, access control, auth, rate limits); found and fixed buying from suspended sellers, price changes between preview and payment, login lockout DoS, order/product ID enumeration and $0 products; regression tests and threat-model updates (T04, T25, T26, T30, T50b) |
-| _TODO_ | _TODO_ |
-| _TODO_ | _TODO_ |
-| _TODO_ | _TODO_ |
+| Theodore AL Sammour | _TODO: main areas of work_ |
+| Fadel Saleh | _TODO: main areas of work_ |
+| Jad Eido | _TODO: main areas of work_ |
+| Adam Yahya | Separation-of-duties policy `SOD_NOT_SELF` in the central policy module; fixed the suspended-account login leak (T51); tests for both. _TODO: other areas_ |
+| Haya Karanouh | _TODO: main areas of work_ |
+| Marwa Deeb | Security testing: two rounds of live penetration testing (`pentest/`, 173 attacks) against the running Docker stack; found and fixed buying from suspended sellers, price changes between preview and payment, login lockout DoS, order/product ID enumeration and $0 products (F1–F5) with regression tests and threat-model updates (T04, T25, T26, T30, T50b); bandit, pip-audit and git-history secret scans |
