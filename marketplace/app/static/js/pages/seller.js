@@ -112,10 +112,11 @@ async function loadOrders() {
       : el("div", { class: "flash error", text: "This account type cannot become a seller." }));
     return;
   }
+  document.body.classList.add("page-seller");
   const verified = user.seller && user.seller.verification_status === "verified";
   app.replaceChildren(
     el("h1", {}, `${user.seller.store_name} `, badge(user.seller.verification_status)),
-    verified ? null : el("div", { class: "flash info", text: "Your store is awaiting admin verification. You can prepare draft products meanwhile." }),
+    verified ? "" : el("div", { class: "flash info", text: "Your store is awaiting admin verification. You can prepare draft products meanwhile." }),
     el("div", { class: "two-col" },
       el("div", {}, el("h2", { text: "My products" }), el("div", { id: "products" })),
       createForm(verified)),

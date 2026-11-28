@@ -1,5 +1,10 @@
 """Money helpers. All arithmetic is done on integer cents or Decimal - never float."""
+import re
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+
+# Allow-list for amounts and percents typed as text: digits, optional 1-2 decimals.
+# Rejects forms Decimal() would accept: "1e2", "+5", "5_000", " 1 . 5".
+_DECIMAL_TEXT = re.compile(r"\d{1,12}(\.\d{1,2})?")
 
 MAX_PRICE_CENTS = 100_000_00  # $100,000.00 per unit
 
@@ -28,14 +33,15 @@ def parse_amount_to_cents(value, *, allow_zero=True, max_cents=MAX_PRICE_CENTS):
     elif isinstance(value, Decimal):
         dec = value
     elif isinstance(value, str):
-        try:
-            dec = Decimal(value.strip())
-        except InvalidOperation:
-            raise MoneyError("amount is not a valid decimal number")
+        if not _DECIMAL_TEXT.fullmatch(value.strip()):
+            raise MoneyError("amount must look like 19.99 (digits, at most 2 decimals)")
+        dec = Decimal(value.strip())
     else:
         raise MoneyError("amount must be a decimal string or number")
     if not dec.is_finite():
         raise MoneyError("amount must be finite")
+    if dec.as_tuple().exponent > 0:  # JSON number in exponent form, e.g. 1e2
+        raise MoneyError("amount must be written without an exponent")
     if dec.as_tuple().exponent < -2:
         raise MoneyError("amount can have at most 2 decimal places")
     cents = int(dec * 100)
@@ -52,10 +58,14 @@ def parse_percent_to_bp(value):
     """'12.5' -> 1250 basis points. Range (0, 100]."""
     if isinstance(value, bool) or isinstance(value, float):
         raise MoneyError("percent must be a decimal string or number")
+    if isinstance(value, str) and not _DECIMAL_TEXT.fullmatch(value.strip()):
+        raise MoneyError("percent must look like 12.5 (digits, at most 2 decimals)")
     try:
         dec = Decimal(value if not isinstance(value, str) else value.strip())
     except (InvalidOperation, TypeError):
         raise MoneyError("percent is not a valid number")
+    if dec.is_finite() and dec.as_tuple().exponent > 0:
+        raise MoneyError("percent must be written without an exponent")
     if not dec.is_finite() or dec.as_tuple().exponent < -2:
         raise MoneyError("percent can have at most 2 decimal places")
     bp = int(dec * 100)

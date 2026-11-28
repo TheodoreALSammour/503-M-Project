@@ -1,4 +1,8 @@
-# Security Document — Threat Model and Traceability
+# Threat Table — Condensed Companion to the Security Report
+
+> **The official security document is [Security_Report.pdf](Security_Report.pdf)** (threat model, DFDs, risk
+> ratings and traceability). This file is a condensed copy of its threat catalogue and traceability for working
+> in the repository; the threat IDs are the same in both.
 
 **System:** Multi-Vendor Marketplace + Payment Gateway Simulator. **Course:** EECE 503M Software Security.
 
@@ -74,7 +78,7 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 | T01 | Client sends a lower `price` / `total` / `discount` in the checkout request | T, BL | Strict allow-list schema rejects unknown fields; all amounts are computed from the DB | `validation.json_body`, `routes/buyer._load_cart_for_checkout`, `checkout._price_lines` | `test_checkout::test_client_cannot_send_prices_or_status`, `test_price_inside_items_rejected`; attack script #4 |
 | T02 | Zero, negative, fractional, string or boolean quantities; quantity above stock | T, BL | Integers only (`bool` rejected), 1..1000, re-checked against **locked** stock | `checkout.parse_items`, `validation.as_int`, `checkout._price_lines` | `test_invalid_quantities`, `test_quantity_above_stock`; attack #5 |
 | T03 | Same product split into several lines to bypass stock checks | BL | Duplicate product lines rejected | `checkout.parse_items` | `test_duplicate_lines_rejected` |
-| T04 | Negative or zero prices or amounts anywhere (product price, coupon amount, totals) | T, BL | Parsers reject negatives, NaN/Infinity, more than 2 decimals; product prices must be at least $0.01 (no $0 "Paid" orders); DB CHECK constraints `>= 0` on all amounts | `money.parse_amount_to_cents`, `models` CHECKs | `test_product_price_validation`, `test_finance_coupon_validation`, `test_negative_stock_rejected` |
+| T04 | Negative or zero prices or amounts anywhere (product price, coupon amount, totals) | T, BL | Parsers reject negatives, NaN/Infinity, more than 2 decimals; text amounts must match an allow-list (`digits[.dd]`, so no `1e2`, `+5` or `5_000`); product prices must be at least $0.01 (no $0 "Paid" orders); DB CHECK constraints `>= 0` on all amounts | `money.parse_amount_to_cents`, `models` CHECKs | `test_product_price_validation`, `test_finance_coupon_validation`, `test_negative_stock_rejected` |
 | T05 | Float rounding errors used to shave cents | T, BL | Integer cents everywhere; JSON floats are parsed as `Decimal`; percentage discount uses `Decimal` with `ROUND_HALF_UP` | `money.percentage_of`, `StrictJSONProvider` in `app/__init__.py` | `test_percentage_coupon_and_half_up_rounding` |
 | T06 | Buying a Draft product | BL, E | Only `published` products can be priced; drafts return 404 like non-existent ones | `checkout._price_lines` | `test_draft_cannot_be_bought` |
 | T07 | Cart mixing several sellers | BL | Exactly one seller per order | `checkout._price_lines` | `test_multi_seller_cart_rejected` |
@@ -118,7 +122,7 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 
 | ID | Threat | Cat. | Mitigation | Implementation | Verified by |
 |---|---|---|---|---|---|
-| T50 | Password guessing or credential stuffing | S | Rate limit per IP (10/min) and per account **from that IP** (5/min, 20/h); Argon2id; strong password policy | `routes/auth_routes.login`, `extensions.login_account_key`, `auth.verify_password`, `validation.validate_password` | `test_login_bruteforce_limited_per_account`, `test_weak_password_rejected` |
+| T50 | Password guessing or credential stuffing | S | Rate limit per IP (10/min) and per account **from that IP** (5/min, 20/h); Argon2id; strong password policy (length, 3 character classes, no email name, **no common base word** such as `Password1234` or `Welcome2026!`) | `routes/auth_routes.login`, `extensions.login_account_key`, `auth.verify_password`, `validation.validate_password` | `test_login_bruteforce_limited_per_account`, `test_weak_password_rejected`, `test_common_password_patterns_rejected` |
 | T50b | Account lockout DoS: attacker sends wrong passwords for a victim's email (e.g. the admin) to lock them out | D | The per-account limit is keyed on **(email, client IP)**, so failed attempts only throttle the attacker's IP. Residual risk: a distributed attacker gets 5 guesses/min per IP against one account; mitigated by Argon2id and the password policy | `extensions.login_account_key` | `test_attacker_cannot_lock_victim_out_from_another_ip` (found by the live pentest) |
 | T51 | User enumeration via login; a "suspended" reply confirming that a guessed password is correct | I | Identical 401 reply for unknown email, wrong password and suspended account (with right or wrong password); Argon2 always runs, a dummy hash equalises timing; the real reason (`bad_credentials` / `account_suspended`) is only logged | `auth.verify_password`, `routes/auth_routes.login` | `test_failed_login_generic`, `test_suspended_login_does_not_confirm_password`, `test_suspended_cannot_login` |
 | T52 | Suspended user keeps using an existing session | E | Account status re-read per request; all sessions revoked on suspension; global `ACCOUNT_ACTIVE` policy | `auth.load_request_user`, `routes/admin.suspend_user` | `test_suspension_kills_existing_sessions_immediately`, `test_suspended_account_denied_everything`, `test_suspended_cannot_login`, `test_suspended_login_does_not_confirm_password` |
